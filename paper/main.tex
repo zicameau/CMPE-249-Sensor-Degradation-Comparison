@@ -1,0 +1,191 @@
+% CMPE 249 final report -- IEEE conference format, 8 pages max.
+% Build: latexmk -pdf main.tex   (or upload the paper/ folder to Overleaf)
+%
+% Who writes what:
+%   sections/*_camera.tex   camera-only detector (YOLO11)          -- camera teammate
+%   sections/*_lidar.tex    LiDAR-only detector (CenterPoint)      -- LiDAR teammate
+%   sections/*_fusion.tex   camera+LiDAR fusion (BEVFusion), ROS 2  -- Christian
+%   main.tex                shared sections (abstract, intro, related work,
+%                           setup, comparison, conclusion) -- everyone
+% \todo{...} marks text that still has to be written.
+
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+\pgfplotsset{compat=1.17}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
+\usepgfplotslibrary{groupplots}
+
+\newcommand{\todo}[1]{\textcolor{red!75!black}{[TODO: #1]}}
+\newcommand{\placeholder}[1]{%
+  \par\noindent\fcolorbox{gray!60}{gray!8}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{%
+  \small\itshape To be written: #1}}\par}
+\definecolor{fusion}{RGB}{37,99,235}
+\definecolor{nocam}{RGB}{234,88,12}
+
+\begin{document}
+
+\title{Robustness and Real-Time Deployment of Camera, LiDAR, and Fusion 3D Detectors Under Sensor Degradation}
+
+\author{%
+\IEEEauthorblockN{Trevor O'neil \qquad Ianna Duran \qquad Christian Oh}
+\IEEEauthorblockA{CMPE 249 \todo{university / department}}
+\IEEEauthorblockA{\small Code: \url{https://github.com/zicameau/CMPE-249-Sensor-Degradation-Comparison}\\
+BEVFusion fork: \url{https://github.com/christiankso/bevfusion}\\
+Video demo: \href{https://github.com/zicameau/CMPE-249-Sensor-Degradation-Comparison/blob/BEVFusion/results/ros2_live_demo.mp4}{ROS 2 live demo (results/ros2\_live\_demo.mp4)}}}
+
+\maketitle
+
+% ---------------------------------------------------------------- abstract
+\begin{abstract}
+Autonomous vehicles must keep perceiving when their sensors degrade and while
+perception runs under real-time constraints, yet 3D detectors are usually
+evaluated offline on clean data. We study how controlled sensor degradation
+and deployment timing affect three pretrained detectors on nuScenes: a
+camera-only detector (YOLO11), a LiDAR-only detector (CenterPoint), and a
+camera--LiDAR fusion detector (BEVFusion). We inject reproducible
+degradations---image darkening, contrast loss, blur and camera dropout; LiDAR
+point dropout, beam reduction, fewer merged sweeps and range truncation---one
+at a time and combined into weather-like scenarios, and we deploy the fusion
+model as a ROS~2 node fed by a real-time sensor replay. For fusion, LiDAR
+dominates: blacking out all six cameras costs 9.6\% mAP, while a 20\,m LiDAR
+range costs 43\% and a single LiDAR beam 55\%. The camera's contribution grows
+2--3.5$\times$ when LiDAR is sparse (+0.199 mAP at one beam) but does not
+recover lost range, because BEVFusion's camera branch depends on LiDAR depth.
+Combined degradations are approximately additive. In ROS~2 the fusion node
+reproduces offline accuracy (0.578 vs.\ 0.582 mAP) but completes only 2.5 of
+20 LiDAR sweeps per second at 416\,ms median latency, which lowers real-time
+mAP to 0.378; moving boxes by their predicted velocities recovers 0.483. A
+300\,ms camera delay silently stops all fusion output.
+\todo{one or two sentences with the key camera-only and LiDAR-only findings}
+\end{abstract}
+
+% ------------------------------------------------------------ introduction
+\section{Introduction}
+Self-driving vehicles detect surrounding road users with cameras and LiDAR.
+Both degrade in ordinary operation: night and glare darken or wash out
+images, rain and dirt blur them, fog and spray scatter laser returns and
+shorten LiDAR range, and hardware faults remove whole cameras or laser beams.
+Camera--LiDAR fusion is widely expected to make perception robust to such
+failures, because one sensor can cover for the other.
+
+Whether that holds is not obvious. Modern fusion detectors couple the sensors
+internally---BEVFusion~\cite{liu2023bevfusion}, for example, uses LiDAR
+points to place camera features in 3D---so a LiDAR failure can also weaken
+the camera branch. Deployment adds a second problem: a detector that is
+accurate offline may be too slow for its sensors, so the boxes a planner
+receives describe a world that has already moved, and a fusion model must
+additionally wait for and align two sensor streams.
+
+Existing robustness benchmarks~\cite{dong2023benchmarking,kong2023robo3d,yu2023benchmarking}
+report offline accuracy under individual corruptions; they rarely compare
+camera-only, LiDAR-only and fusion models under the same stressors, combine
+camera and LiDAR degradation, or measure accuracy under real-time execution
+and sensor timing faults. This project evaluates all three modalities under
+one degradation protocol and deploys the fusion model in ROS~2.
+
+Our contributions are:
+\begin{itemize}
+\item A reproducible degradation framework for nuScenes covering both sensors
+  (23 single-sensor conditions, 6 combined weather and hardware scenarios),
+  integrated into the detectors' data pipelines.
+\item A fusion robustness analysis showing that BEVFusion depends mainly on
+  LiDAR, that the camera's value grows 2--3.5$\times$ as LiDAR becomes sparse
+  but does not recover lost range, and that combined degradations are
+  approximately additive.
+\item A ROS~2 deployment of BEVFusion with a real-time replay, a real-time
+  accuracy metric with ego-motion compensation, timing stress tests (replay
+  rate, camera clock offset, camera transport delay) and resource profiling.
+\item \todo{camera-only (YOLO11) degradation study contribution}
+\item \todo{LiDAR-only (CenterPoint) degradation study contribution}
+\item \todo{cross-modality comparison contribution}
+\item Open-source code, results, and a live demo video.
+\end{itemize}
+
+% ----------------------------------------------------------- related work
+\section{Related Work}
+\textbf{3D object detection.} LiDAR detectors voxelize or pillarize point
+clouds and apply 3D or sparse convolutions~\cite{zhou2018voxelnet,yan2018second,lang2019pointpillars,graham2018submanifold};
+CenterPoint~\cite{yin2021center} detects objects as BEV center heatmaps and
+is a standard nuScenes baseline. Camera detectors range from 2D single-stage
+detectors such as YOLO~\cite{redmon2016yolo} and its successor
+YOLO11~\cite{yolo11} to BEV methods that lift image features into 3D with
+predicted depth~\cite{philion2020lift}. Fusion methods decorate points with
+image semantics~\cite{vora2020pointpainting}, fuse at the query level
+(TransFusion~\cite{bai2022transfusion}), or fuse in a shared BEV
+space~\cite{liu2023bevfusion,liang2022bevfusion}. We evaluate the
+MIT BEVFusion~\cite{liu2023bevfusion} release on
+nuScenes~\cite{caesar2020nuscenes}.
+
+\textbf{Robustness to corruptions.} Hendrycks and
+Dietterich~\cite{hendrycks2019benchmarking} benchmarked image classifiers
+under common corruptions; physically based fog and snowfall simulation exists
+for LiDAR~\cite{hahner2021fog,hahner2022snowfall}. For 3D detection,
+Dong~et~al.~\cite{dong2023benchmarking} and Robo3D~\cite{kong2023robo3d}
+benchmark LiDAR and camera corruptions, and Yu~et~al.~\cite{yu2023benchmarking}
+and Liang~et~al.~\cite{liang2022bevfusion} study fusion under sensor
+malfunction. We use simpler, controlled operators, but add combined
+cross-sensor scenarios, measure how much the camera recovers under each LiDAR
+failure, and apply one protocol to three modalities.
+
+\textbf{Real-time deployment.} Autonomous driving pipelines face tight
+end-to-end latency budgets~\cite{lin2018architectural}. Streaming
+perception~\cite{li2020streaming} scores, at each moment, the latest output a
+model has produced, so latency lowers accuracy; our real-time mAP applies the
+same idea to 3D detection in ROS~2~\cite{macenski2022ros2}, with ego-motion
+compensation and velocity extrapolation. Optimized BEVFusion inference exists
+for embedded GPUs~\cite{nvidia_lidar_ai}; we profile the reference PyTorch
+implementation.
+
+% ------------------------------------------------------------- methodology
+\section{Methodology}
+\input{sections/method_common}
+\input{sections/method_camera}
+\input{sections/method_lidar}
+\input{sections/method_fusion}
+
+% ------------------------------------------------------------- experiments
+\section{Experiments and Ablation Studies}
+\input{sections/exp_common}
+\input{sections/exp_camera}
+\input{sections/exp_lidar}
+\input{sections/exp_fusion}
+\input{sections/exp_comparison}
+
+% -------------------------------------------------------- failure analysis
+\section{Failure Analysis, Negative Results, and Limitations}
+\input{sections/failure_camera}
+\input{sections/failure_lidar}
+\input{sections/failure_fusion}
+
+% -------------------------------------------------------------- conclusion
+\section{Conclusion and Future Work}
+For camera--LiDAR fusion, robustness is asymmetric: BEVFusion tolerates any
+camera failure (at most $-10\%$ mAP) and degrades gracefully under sparse
+LiDAR thanks to the camera, but it cannot see beyond LiDAR range because its
+camera branch borrows LiDAR depth, and combined faults add up rather than
+cancel. Deployment matters as much as robustness: at 2.5\,Hz the boxes a
+planner receives are about 0.6\,s old, which costs a third of the accuracy,
+and a late camera stream can silently stop all output.
+\todo{key takeaways for camera-only and LiDAR-only, and the cross-modality conclusion}
+
+Next steps for the fusion study: evaluate on the full nuScenes validation set;
+run the LiDAR-only BEVFusion checkpoint under the same LiDAR stressors; test
+fixed-pattern point dropout (dirt on the sensor) rather than independent
+dropout; overlap CPU preprocessing with GPU inference and use
+TensorRT~\cite{nvidia_lidar_ai} to raise throughput; add an object tracker for
+real-time prediction; and close the loop in simulation so that late
+detections affect driving. \todo{future work for camera-only and LiDAR-only}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

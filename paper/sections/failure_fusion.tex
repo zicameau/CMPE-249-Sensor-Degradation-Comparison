@@ -1,0 +1,45 @@
+% Camera+LiDAR fusion failure analysis -- Christian.
+\subsection{Camera--LiDAR Fusion (BEVFusion)}
+\label{sec:failure-fusion}
+\textbf{Fusion does not recover lost range (negative result).} We expected
+the cameras, which still see distant vehicles, to compensate for a short
+LiDAR range. They do not: the camera gain is +0.050 at 20\,m, no more than
+with clean LiDAR. Root cause: BEVFusion's camera branch places image features
+in BEV with a depth distribution guided by projected LiDAR points
+(Fig.~\ref{fig:arch}); beyond the LiDAR range there are no depth hints, so
+camera features are spread over many depth bins and land in the wrong cells.
+Its depth bins also end at 60\,m and the grid at $\pm$54\,m. Fusion fills in
+sparse LiDAR but inherits LiDAR's reach.
+
+\textbf{Silent failure under late cameras.} A 300\,ms camera transport delay
+makes every sweep time out waiting for images; the node keeps running and
+logging but publishes nothing, which downstream modules cannot distinguish
+from an empty road. This failure mode exists only for fusion, which must
+wait for both sensors. A deployed system needs a fallback (e.g., LiDAR-only
+output) and an explicit health signal.
+
+\textbf{Latency, not accuracy, limits deployment.} The model is accurate
+(0.578) but too slow for 20\,Hz input; staleness alone removes 35\% of mAP.
+The GPU idles 63\% of the time while Python preprocessing runs on the CPU, so
+overlapping the two would raise throughput without changing the model.
+
+\textbf{Measurement pitfalls we found and corrected.} Several early results
+were wrong, and each taught a lesson about evaluating real-time systems.
+(i) The first replay could not keep real time (0.75$\times$), which inflated
+throughput to 3.3\,Hz; after fixing message construction it is 2.5\,Hz.
+(ii) A misaligned camera first appeared \emph{worse} than no camera (0.460
+vs.\ 0.526), but only because the misaligned run skipped more keyframes;
+compared on common keyframes the two are equal (0.455 vs.\ 0.452).
+(iii) Rotating moved boxes with the wrong sign (BEVFusion's yaw is clockwise)
+understated real-time NDS by 0.007. (iv) The demo viewer's OpenCV thread pool
+slowed the node's preprocessing 4$\times$ (126$\rightarrow$503\,ms) until
+limited to one thread. (v) Matching camera names by substring made dropping
+\texttt{CAM\_FRONT} also black out \texttt{CAM\_FRONT\_LEFT/RIGHT}.
+
+\textbf{Limitations.} 81 keyframes from two scenes make differences below
+about 2\% mAP unreliable, and bicycle, bus and cone APs ($<$50 instances)
+noisy. Degradations are synthetic: real fog also adds false near returns and
+gradual attenuation, and real rain leaves droplets on lenses. Beam reduction
+keeps the most useful near-horizontal lasers, so it is a best case. The
+replay is open-loop and shares one PC with the detector, and real-time
+accuracy assumes constant velocity without tracking.

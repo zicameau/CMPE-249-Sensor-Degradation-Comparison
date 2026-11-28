@@ -1,0 +1,29 @@
+% Shared: cross-modality comparison. Fill the camera-only and LiDAR-only
+% columns with the same metric as the fusion column (or state the metric).
+\subsection{Cross-Modality Comparison}
+\begin{table}[t]
+\centering
+\caption{Relative accuracy change under matched stressors.
+\todo{fill camera-only and LiDAR-only columns; state metric if not nuScenes mAP}}
+\label{tab:compare}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Stressor & Camera-only & LiDAR-only & Fusion \\
+ & (YOLO11) & (CenterPoint) & (BEVFusion) \\
+\midrule
+Clean (absolute) & \todo{} & \todo{} & 0.582 \\
+Brightness 0.1 & \todo{} & n/a & $-$10.3\% \\
+Blur 10\,px & \todo{} & n/a & $-$10.1\% \\
+All cameras off & n/a & n/a & $-$9.6\% \\
+90\% points dropped & n/a & \todo{} & $-$23.1\% \\
+4 beams & n/a & \todo{} & $-$14.8\% \\
+Range 20\,m & n/a & \todo{} & $-$43.3\% \\
+Heavy fog (combined) & \todo{} & \todo{} & $-$36.8\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+\placeholder{discussion comparing the three modalities under the same
+stressors (Table~\ref{tab:compare}), e.g., which sensor fails first, whether
+fusion beats the better single sensor under each stressor, and per-distance
+recall.}
