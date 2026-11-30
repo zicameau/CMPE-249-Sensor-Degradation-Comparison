@@ -1,4 +1,4 @@
-% Camera-only failure analysis (YOLO11) -- camera teammate.
-\subsection{Camera-Only (YOLO11)}
-\placeholder{where the camera-only detector fails (examples), root causes,
-hypotheses that did not hold, and limitations.}
+\subsection{Camera-Only and Shared Projection}
+Loss of fine spatial detail is a plausible explanation for the disproportionately low far-range recall under blur, although object size and distance are not independently controlled. Mild darkening improves AP without materially improving recall across distance bins; exposure or confidence-ranking effects are possible but unverified. Only two scenes and one timing run per condition are available, precluding statistical claims. Synthetic intensity scaling and Gaussian blur do not reproduce all effects of night driving or weather. Camera memory usage was not measured.
+
+Initial 3D-to-2D projections showed systematic vertical displacement. A diagnostic translation $z'=z-h/2$ (box height $h$) substantially improved projected AP. This is consistent with a box-origin convention mismatch, not proof of one. Original exports are preserved; the adjustment is optional and applied in memory. Exporter conventions and the LiDAR export's camera-use metadata require verification before the adjusted scores can be treated as final.

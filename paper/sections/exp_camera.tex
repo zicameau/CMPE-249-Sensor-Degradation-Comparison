@@ -1,5 +1,28 @@
-% Camera-only experiments (YOLO11) -- camera teammate.
-\subsection{Camera-Only Results (YOLO11)}
-\placeholder{clean baseline, accuracy under each camera degradation
-(table or plot), per-class and per-distance effects, latency/throughput if
-measured.}
+\subsection{Camera-Only Results (YOLO11s)}
+Table~\ref{tab:cam} isolates the effect of each corruption. Severe darkening reduces AP by 41.1\% relative to clean, while severe blur reduces it by 62.6\%. Mild darkening increases AP by 7.1\%, so the brightness response is not monotonic. Mean CPU inference time remains 39--46\,ms despite large accuracy changes. Clean mean callback latency is 47.0\,ms and P95 inference latency is 50.6\,ms. These measurements exclude transport and corruption processing; reciprocal inference time is not measured streaming throughput.
+\begin{table}[t]
+\centering
+\caption{Camera degradation sweep: offline accuracy and separate ROS~2 timing.}
+\label{tab:cam}
+\begin{tabular}{lrrr}\toprule
+Condition & mAP50 & Mean (ms) & P95 (ms)\\\midrule
+Clean & .3444 & 45.37 & 50.57\\
+Brightness 0.50 & .3689 & 45.26 & 51.22\\
+Brightness 0.25 & .3390 & 44.55 & 50.66\\
+Brightness 0.10 & .2030 & 41.80 & 48.92\\
+Blur $\sigma=2$ & .3218 & 39.11 & 47.53\\
+Blur $\sigma=5$ & .2316 & 39.06 & 46.13\\
+Blur $\sigma=10$ & .1290 & 40.03 & 47.64\\\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth,height=3.7cm,ymin=0,ymax=.45,xmin=0,xmax=3,xtick={0,1,2,3},xticklabels={Clean,Mild,Moderate,Severe},ylabel={mAP50},tick label style={font=\scriptsize},label style={font=\scriptsize},legend style={font=\scriptsize,at={(.02,.02)},anchor=south west},grid=major]
+\addplot+[mark=*] coordinates {(0,.3444)(1,.3689)(2,.3390)(3,.2030)};\addlegendentry{Brightness}
+\addplot+[mark=square*,dashed] coordinates {(0,.3444)(1,.3218)(2,.2316)(3,.1290)};\addlegendentry{Blur}
+\end{axis}
+\end{tikzpicture}
+\caption{Camera accuracy under increasing corruption severity. Severity is ordinal, not a shared physical unit.}
+\end{figure}
+At confidence 0.25, clean recall for objects at 0--20, 20--40 and $\geq40$\,m is .598, .441 and .333, respectively; severe blur lowers these to .415, .216 and .089. The far bin contains 439 annotations, of which only 39 are matched under severe blur.

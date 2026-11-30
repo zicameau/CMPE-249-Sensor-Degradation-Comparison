@@ -45,8 +45,8 @@
 \draw[arr] (node) -- node[above, font=\tiny, align=center] {Detection3D\\Array} (eval);
 \begin{scope}[on background layer]
   \node[fit=(cam)(lbev)(out)(head), draw=gray!50, rounded corners=3pt, inner sep=2.5mm,
-        label={[font=\scriptsize\bfseries, anchor=south west]north west:BEVFusion with degradation injection (offline, Sec.~III-D)}] {};
+        label={[font=\scriptsize\bfseries, anchor=south west]north west:BEVFusion with degradation injection (offline)}] {};
   \node[fit=(replay)(node)(eval), draw=gray!50, rounded corners=3pt, inner sep=2.5mm,
-        label={[font=\scriptsize\bfseries, anchor=south west]north west:ROS 2 deployment (Sec.~III-E)}] {};
+        label={[font=\scriptsize\bfseries, anchor=south west]north west:ROS 2 deployment}] {};
 \end{scope}
 \end{tikzpicture}
