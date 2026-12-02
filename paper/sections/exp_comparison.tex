@@ -14,7 +14,7 @@ Motorcycle & .174 & .381 & .365\\\midrule
 mAP50 & .344 & .479 & .499\\\bottomrule
 \end{tabular}
 \end{table}
-Table~\ref{tab:compare} compares native 2D predictions with projected 3D predictions using identical labels and matching. Fusion has the highest provisional mean AP, but the camera model leads on trucks. These scores do not measure depth, orientation or velocity and do not establish a robustness ranking. Native accuracy changes can be reported relative to each detector's clean baseline; absolute 2D and 3D AP are not interchangeable. Camera darkening at 0.1 reduces native AP by 41.1\%, versus 10.3\% for fusion, but sensor coverage and metrics differ. Blur parameters are not verified to be equivalent across implementations.
+Table~\ref{tab:compare} compares native 2D predictions with projected 3D predictions using identical labels and matching. Fusion has the highest provisional mean AP, but the camera model leads on trucks. These scores do not measure depth, orientation or velocity and do not establish a robustness ranking. Native accuracy changes can be reported relative to each detector's clean baseline; absolute 2D and 3D AP are not interchangeable. Sensor coverage and metrics differ across models, and blur parameters are not verified to be equivalent across implementations.
 
 \begin{table}[t]
 \centering

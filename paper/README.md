@@ -1,4 +1,4 @@
-﻿# Final report (IEEE conference format, 8 pages max)
+# Final report (IEEE conference format, 8 pages max)
 
 `main.pdf` is the compiled report. Edit the `.tex` files, then rebuild.
 

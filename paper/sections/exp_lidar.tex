@@ -15,7 +15,7 @@ Range limit & 99.8 & 94.6 & 77.6 & 45.3 & 7.5\\\bottomrule
 \end{tabular}
 \end{table}
 
-\textbf{Degradation} (Table~\ref{tab:lidar}). Losing geometry is far worse than losing points. Dropping 80\% of the points keeps 73.9\% of mAP (85.0\% of NDS), because the 10 merged sweeps fill each other's random gaps, the same mechanism as for fusion. Beam reduction reaches about half of clean mAP at 12 beams and 8.0\% at 4; a range limit 45.3\% at 20\,m and 7.5\% at 10\,m. At moderate severity the loss comes from missed objects (20\,m: translation error 0.32 versus 0.29\,m clean); at the extremes boxes degrade too (4 beams: 0.52\,m, orientation 0.65 versus 0.32\,rad). Dropping 20\% and 40\% of past sweeps keeps 99.0\% and 97.4\%; on mini-val, dropping all nine costs 25.9\% of mAP and 30\% of NDS.%
+\textbf{Degradation} (Table~\ref{tab:lidar}). Losing geometry is far worse than losing points. Dropping 80\% of the points keeps 73.9\% of mAP (85.0\% of NDS), because the 10 merged sweeps fill each other's random gaps, the same mechanism as for fusion. Beam reduction keeps about half of clean mAP at 12 beams and 8.0\% at 4; a range limit keeps 45.3\% at 20\,m and 7.5\% at 10\,m. At moderate severity the loss comes from missed objects (20\,m: translation error 0.32 versus 0.29\,m clean); at the extremes boxes degrade too (4 beams: 0.52\,m, orientation 0.65 versus 0.32\,rad). Dropping 20\% and 40\% of past sweeps keeps 99.0\% and 97.4\%; on mini-val, dropping all nine costs 25.9\% of mAP and 30\% of NDS.%
 % TODO: full-val missing-sweeps runs at severity 3-5 were still running; add them to Table (tab:lidar).
 \footnote{The full-validation runs for 60--100\% of past sweeps were still in progress when this was written.}
 
