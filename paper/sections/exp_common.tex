@@ -6,4 +6,4 @@ PyTorch~1.10.1, mmcv~1.4.0, ROS~2 Foxy); in the ROS~2 tests the replay and
 the detector share this machine. Offline degradation runs use BEVFusion's
 \texttt{tools/test.py} with our degradation options; each condition is one
 pass over the 81 mini-val keyframes.
-Camera replay runs on CPU under ROS~2 Jazzy (Ubuntu~24.04/WSL), at one image per second. Each condition contains 81 callbacks; the first five are excluded from timing, leaving 76 measurements. Offline and replay runs are separate. \todo{confirm camera CPU model and LiDAR hardware/software.}
+Camera replay runs on CPU under ROS~2 Jazzy (Ubuntu~24.04/WSL), at one image per second. Each condition contains 81 callbacks; the first five are excluded from timing, leaving 76 measurements. Offline and replay runs are separate. LiDAR-only experiments use the same Docker image (CUDA~11.3, PyTorch~1.10.1) on a laptop with an RTX~4050 (6\,GB); the full-validation runs (41 evaluations of 6{,}019 samples, devkit evaluation in a separate process) and the ROS~2 node (Foxy) ran there. \todo{confirm camera CPU model.}

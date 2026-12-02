@@ -1,4 +1,4 @@
-# Final report (IEEE conference format, 8 pages max)
+﻿# Final report (IEEE conference format, 8 pages max)
 
 `main.pdf` is the compiled report. Edit the `.tex` files, then rebuild.
 
@@ -28,14 +28,14 @@ pdflatex main
 
 ## Rules from the assignment
 
-- 8 pages maximum including references. The updated camera-inclusive draft is 7 pages including references. LiDAR sections remain placeholders; recompile and condense as needed after adding them. If space runs out, the fusion ablation table (Table IV) or the demo figure can be shrunk.
+- 8 pages maximum including references. The draft with the LiDAR sections is exactly 8 pages including references (the last page is full), so any addition needs a cut elsewhere. If space runs out, the fusion ablation table or the demo figure can be shrunk.
 - Diagrams and plots must be vector graphics: draw them in TikZ/pgfplots (see `figures/arch.tex` and the plots in `sections/exp_fusion.tex`) or include `.pdf`/`.eps` files. Photos and screenshots (like `figures/demo_frame.png`) may be raster.
 - Add references to `refs.bib` and cite them with `\cite{key}`.
 
 ## Remaining before submission
 
-- LiDAR teammate: complete the three LiDAR sections and add native findings to abstract, introduction, setup, comparison and conclusion.
-- Confirm exporter Z conventions and LiDAR camera-use metadata; retain provisional labels until verified.
+- LiDAR: the three LiDAR sections, abstract, contributions, setup, comparison and conclusion are written. Still open: full-validation missing-sweeps runs at severity 3--5 (the LiDAR results table and the footnote in `exp_lidar.tex`), confidence intervals, and one beam-reduction definition across the fusion and LiDAR-only studies (see `failure_lidar.tex`).
+- Exporter Z offset: measured, about 0.5 box heights above the annotated center for both 3D exports (`lidar/scripts/export_z_offset.py` on the `trevor` branch; `failure_lidar.tex`). `use_camera=true` in the LiDAR export is inherited from the shared default config. The 2D projected scores can drop the "provisional" label if the team agrees.
 - Confirm camera CPU model, offline hardware, and final team demo URL.
 - Verify inherited bibliography and fusion claims with their author; confirm final page count.
 - Repository organization is not assumed; code link remains the existing repository URL.

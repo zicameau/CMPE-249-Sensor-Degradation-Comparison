@@ -1,4 +1,12 @@
-% LiDAR-only failure analysis (CenterPoint) -- LiDAR teammate.
-\subsection{LiDAR-Only (CenterPoint)}
-\placeholder{where the LiDAR-only detector fails (examples), root causes,
-hypotheses that did not hold, and limitations.}
+% LiDAR-only failure analysis (TransFusion-L) -- LiDAR teammate.
+\subsection{LiDAR-Only (TransFusion-L)}
+\label{sec:lidar-failure}
+\textbf{Far objects are out of reach.} The detector finds 10\% of objects beyond 40\,m (YOLO11s: 33\%) and none beyond the $\pm$54\,m grid. A range limit removes exactly what it cuts, and fusion does not recover that range either (Sec.~\ref{sec:failure-fusion}).
+
+\textbf{Beam reduction is not comparable across lanes (open issue).} Our 4-beam run keeps four evenly spaced ring indices, including the first and last ring, and costs 92\% of mAP on full validation (82\% on mini-val); the fusion study keeps four near-horizontal lasers and loses 15\% on mini-val. Ring indices are not evenly spaced in elevation, so ours is closer to a worst case and the fusion one to a best case (Sec.~\ref{sec:degradation}); the two bracket the effect and should not be read as camera rescue. At 16 beams they agree (0.418 mAP for LiDAR-only, 0.430 for fusion with all cameras black). Point drop, horizontal range limit and sweep selection are defined alike (severity values differ).
+
+\textbf{Why random point loss is mild.} On mini-val, dropping 80\% of the points keeps 79\% of mAP and removing all past sweeps keeps 74\%, consistent with 80\% drop leaving about two sweeps' worth of points in the merged cloud. We did not test this directly (e.g., dropping after merging); the per-voxel limit of 10 points may also saturate dense regions.
+
+\textbf{Export conventions.} For matched predictions (score $\geq0.5$, BEV distance $<1$\,m; 1{,}902 LiDAR-only and 2{,}090 fusion pairs on mini-val) the exported center $z$ lies a median 0.52 and 0.49 box heights above the annotated center. This agrees with the half-height shift of the projected evaluation; nuScenes matches in BEV, so 3D mAP and NDS are unaffected. The exports state \texttt{use\_camera=true}, inherited from the shared default configuration; the LiDAR-only network has no image encoder.
+
+\textbf{Limitations.} Mini-val has two scenes, so differences of a few percent are noise; full-validation results are single runs per deterministic operator without confidence intervals. Corruptions are synthetic; dirt blocks fixed sectors rather than random points. Only one LiDAR checkpoint ran on full validation (a converted CenterPoint~\cite{yin2021center} ran on mini-val: 0.518 mAP clean, 83\% retained at 30\,m versus 84\%). Timing and the sweep come from a laptop RTX~4050.
