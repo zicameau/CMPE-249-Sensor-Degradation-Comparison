@@ -1,0 +1,4 @@
+[submodule "bevfusion"]
+	path = fusion_bevfusion/bevfusion
+	url = https://github.com/christiankso/bevfusion.git
+	branch = cmpe249-fixes

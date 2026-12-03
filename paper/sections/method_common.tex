@@ -1,0 +1,36 @@
+% Shared: problem formulation, dataset, metrics.
+\subsection{Problem Formulation}
+A detector $f$ maps sensor input $x=(\mathcal{I},\mathcal{P})$---camera
+images $\mathcal{I}$ and LiDAR points $\mathcal{P}$---to boxes
+$\hat{B}=f(x)$. A degradation operator $D_\theta$ with severity $\theta$
+corrupts the input. We measure the accuracy drop
+$\Delta(\theta)=A\big(f(D_\theta(x))\big)-A\big(f(x)\big)$ of each
+pretrained, unmodified detector, both offline and, for fusion, under
+real-time execution, where the boxes available at time $t$ come from
+older input because of latency.
+
+\subsection{Dataset}
+We use nuScenes~\cite{caesar2020nuscenes} (six cameras at
+1600$\times$900, one 32-beam LiDAR at 20\,Hz, 2\,Hz labeled keyframes,
+10 detection classes) in its v1.0-mini release. The experiments use the two
+mini-val scenes (scene-0103, Boston; scene-0916, Singapore), which belong to
+the official validation split: 81 labeled keyframes, 788 LiDAR sweeps, about 40\,s of driving.
+They contain 2{,}056 cars, 1{,}260 pedestrians, 233 motorcycles, 122 trucks,
+44 bicycles, 41 buses and 37 traffic cones, and no trailers, construction
+vehicles or barriers (those classes score 0 in every condition).
+
+\subsection{Metrics}
+3D detection uses the official nuScenes metrics. A prediction matches a
+ground-truth box of the same class if their BEV centers are within distance
+$d$; AP is computed per class $c$ and threshold
+$d\in\mathcal{D}=\{0.5,1,2,4\}$\,m, and
+\begin{equation}
+\mathrm{mAP}=\frac{1}{|\mathcal{C}||\mathcal{D}|}\sum_{c\in\mathcal{C}}\sum_{d\in\mathcal{D}}\mathrm{AP}_{c,d}.
+\end{equation}
+The nuScenes Detection Score adds five true-positive errors (translation,
+scale, orientation, velocity, attribute; mATE, mASE, mAOE, mAVE, mAAE):
+\begin{equation}
+\mathrm{NDS}=\tfrac{1}{10}\Big[5\,\mathrm{mAP}+\sum_{e\in\mathrm{TP}}\big(1-\min(1,e)\big)\Big].
+\end{equation}
+Objects beyond class-specific ranges (30--50\,m) are not scored.
+For camera and shared comparison, the 81 CAM\_FRONT frames yield 1,310 projected annotations. Global 3D corners are transformed into camera coordinates using ego pose and calibration, projected with the camera intrinsic matrix, enclosed by axis-aligned rectangles and clipped to image bounds. Boxes crossing the near plane ($z\leq0.1$\,m) are excluded. Predictions are matched greedily by descending confidence to unmatched same-class boxes at IoU $\geq0.5$. AP integrates the interpolated precision envelope; mAP50 averages the five represented classes (car, truck, person, bicycle, motorcycle; bus absent). Distance recall uses the Euclidean camera-frame annotation-center distance and confidence 0.25. This protocol is distinct from official 3D nuScenes AP.

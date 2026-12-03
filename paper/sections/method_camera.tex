@@ -1,0 +1,16 @@
+\subsection{Camera-Only Detector: YOLO11s}
+We use the pretrained Ultralytics YOLO11s checkpoint (\texttt{yolo11s.pt})~\cite{yolo11} without fine-tuning. The single-stage detector predicts image-plane boxes, classes and confidence scores from CAM\_FRONT. We retain the six shared classes and use an offline confidence floor of 0.001 for precision--recall integration. Before model preprocessing, brightness is modified by $I'=\lfloor\operatorname{clip}(bI,0,255)\rfloor$, $b\in\{0.5,0.25,0.1\}$; blur is applied by convolution with an isotropic Gaussian $G_\sigma$, $\sigma\in\{2,5,10\}$ pixels. Each operator is varied independently while images and labels remain fixed.
+
+The ROS~2 implementation separates replay, corruption and inference (Fig.~\ref{fig:cam_pipe}). The detector publishes \texttt{Detection2DArray} messages with confidence threshold 0.25. Offline accuracy and ROS~2 timing are measured in separate runs.
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, node distance=2mm, b/.style={draw,rounded corners,align=center,minimum height=8mm,text width=16mm}, >=Stealth]
+\node[b] (a) {nuScenes\\replay};
+\node[b,right=of a] (b) {Image\\corruption};
+\node[b,right=of b] (c) {YOLO11s\\CPU};
+\node[b,right=of c] (d) {2D boxes\\timing};
+\draw[->] (a)--(b);\draw[->] (b)--(c);\draw[->] (c)--(d);
+\end{tikzpicture}
+\caption{Camera ROS~2 pipeline: raw image, corrupted image and detection topics connect independent nodes.}
+\label{fig:cam_pipe}
+\end{figure}

@@ -1,0 +1,20 @@
+% Shared: experimental setup.
+\subsection{Setup}
+Fusion experiments run on one PC (RTX~4070 SUPER 12\,GB, 20 CPU threads)
+under Windows~11 with WSL2 (Ubuntu~22.04) and Docker (CUDA~11.3,
+PyTorch~1.10.1, mmcv~1.4.0, ROS~2 Foxy); in the ROS~2 tests the replay and
+the detector share this machine. Offline degradation runs use BEVFusion's
+\texttt{tools/test.py} with our degradation options; each condition is one
+pass over the 81 mini-val keyframes.
+Camera offline accuracy was evaluated on a Colab GPU;
+ROS~2 replay used an Intel Core i7-11800H CPU
+(2.30~GHz) with Jazzy (Ubuntu~24.04/WSL) at 1~Hz.
+Each condition had 81 callbacks, excluding the first
+five for timing (76 measurements).
+
+LiDAR-only experiments use the same Docker image
+(CUDA~11.3, PyTorch~1.10.1) on a laptop with an
+RTX~4050 (6\,GB); the full-validation runs
+(41 evaluations of 6{,}019 samples, devkit evaluation
+in a separate process) and the ROS~2 node (Foxy)
+ran there.

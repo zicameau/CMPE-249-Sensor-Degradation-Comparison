@@ -1,0 +1,52 @@
+% System architecture: BEVFusion with degradation injection (top) and the
+% ROS 2 deployment (bottom). Vector graphic (TikZ).
+\begin{tikzpicture}[
+  font=\scriptsize, >={Stealth[length=1.6mm]},
+  blk/.style={draw, rounded corners=1.5pt, align=center, fill=white,
+              minimum height=7.5mm, inner sep=2pt, text width=#1},
+  blk/.default=17mm,
+  deg/.style={blk=#1, draw=red!70!black, fill=red!6, dashed},
+  deg/.default=20mm,
+  feat/.style={blk=#1, fill=fusion!8, draw=fusion!70!black},
+  feat/.default=16mm,
+  ros/.style={blk=#1, fill=gray!8},
+  arr/.style={->, thick, draw=black!75},
+]
+% ---- camera branch
+\node[blk=13mm] (cam) at (0,0) {6 cameras\\1600$\times$900};
+\node[deg] (cdeg) [right=3mm of cam] {camera degradation\\brightness, contrast,\\blur, camera drop};
+\node[blk] (swin) [right=3mm of cdeg] {resize 704$\times$256\\Swin-T + FPN};
+\node[blk=19mm] (lss) [right=3mm of swin] {Depth LSS: 118 depth\\bins (1--60\,m),\\lift + BEV pool};
+\node[feat] (cbev) [right=3mm of lss] {camera BEV\\180$\times$180$\times$80};
+% ---- LiDAR branch
+\node[blk=13mm] (lid) at (0,-1.55) {LiDAR, 1 + 9\\merged sweeps};
+\node[deg] (ldeg) [right=3mm of lid] {LiDAR degradation\\point drop, beams,\\sweeps, range};
+\node[blk] (vox) [right=3mm of ldeg] {voxelize\\0.075\,m $\times$ 0.2\,m};
+\node[blk=19mm] (sp) [right=3mm of vox] {sparse 3D conv\\1440$^2\!\times$41 $\rightarrow$ BEV};
+\node[feat] (lbev) [right=3mm of sp] {LiDAR BEV\\180$\times$180$\times$256};
+% ---- fusion + head
+\node[feat=13mm] (fuse) at ($(cbev.east)!0.5!(lbev.east)+(10mm,0)$) {ConvFuser\\336$\rightarrow$256 ch};
+\node[blk=14mm] (dec) [right=3mm of fuse] {SECOND\\+ FPN};
+\node[blk=17mm] (head) [right=3mm of dec] {TransFusion head\\200 queries};
+\node[align=left, text width=19mm, below=2mm of head] (out) {boxes: $x,y,z,w,l,h$,\\yaw, $v_x,v_y$, class,\\score};
+\foreach \a/\b in {cam/cdeg, cdeg/swin, swin/lss, lss/cbev, lid/ldeg, ldeg/vox, vox/sp, sp/lbev, fuse/dec, dec/head}
+  \draw[arr] (\a) -- (\b);
+\draw[arr] (cbev.east) -- ++(2.5mm,0) |- (fuse.west);
+\draw[arr] (lbev.east) -- ++(2.5mm,0) |- (fuse.west);
+\draw[arr] (head) -- (out);
+\draw[arr, dashed, draw=fusion!80!black] (vox.north) -- node[right, font=\tiny, text=fusion!80!black, pos=0.45] {LiDAR depth hints} (lss.south west);
+% ---- ROS 2 deployment
+\node[ros=24mm] (replay) at (0.95,-4.15) {\texttt{nuscenes\_replay}\\original timing; rate,\\clock offset, delay};
+\node[ros=67mm] (node) [right=11mm of replay] {\textbf{BEVFusion node}: buffer messages $\rightarrow$ take newest sweep
+  (drop older) $\rightarrow$ sync 6 cameras ($\le$100\,ms, wait $\le$0.2\,s) $\rightarrow$ merge 9 previous sweeps with
+  \texttt{/tf} poses $\rightarrow$ preprocess (CPU) $\rightarrow$ inference (GPU)};
+\node[ros=30mm] (eval) [right=11mm of node] {evaluator: keyframe, real-time\\and extrapolated mAP/NDS,\\latency, throughput, resources};
+\draw[arr] (replay) -- node[above, font=\tiny, align=center] {LiDAR 20\,Hz\\cams, \texttt{/tf}} (node);
+\draw[arr] (node) -- node[above, font=\tiny, align=center] {Detection3D\\Array} (eval);
+\begin{scope}[on background layer]
+  \node[fit=(cam)(lbev)(out)(head), draw=gray!50, rounded corners=3pt, inner sep=2.5mm,
+        label={[font=\scriptsize\bfseries, anchor=south west]north west:BEVFusion with degradation injection (offline)}] {};
+  \node[fit=(replay)(node)(eval), draw=gray!50, rounded corners=3pt, inner sep=2.5mm,
+        label={[font=\scriptsize\bfseries, anchor=south west]north west:ROS 2 deployment}] {};
+\end{scope}
+\end{tikzpicture}

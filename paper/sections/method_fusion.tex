@@ -1,0 +1,108 @@
+% Camera+LiDAR fusion (BEVFusion) and ROS 2 deployment -- Christian.
+\begin{figure*}[t]
+  \centering
+  \resizebox{\textwidth}{!}{\input{figures/arch}}
+  \caption{Fusion system. Top: BEVFusion~\cite{liu2023bevfusion} with our
+  degradation operators (red, dashed) inserted after the sensors are loaded
+  and before any preprocessing. The camera branch places image features in
+  BEV using predicted depth guided by LiDAR points (blue dashed arrow), which
+  couples camera performance to LiDAR. Bottom: ROS~2 deployment with a
+  real-time sensor replay, the BEVFusion node, and the evaluator.}
+  \label{fig:arch}
+\end{figure*}
+
+\subsection{Camera--LiDAR Fusion Detector: BEVFusion}
+\label{sec:fusion}
+We use the released camera+LiDAR BEVFusion checkpoint (Swin-T, 0.075\,m
+voxels, ConvFuser) from MIT~\cite{liu2023bevfusion}, unmodified
+(Fig.~\ref{fig:arch}). \emph{Camera branch:} each image is resized and
+cropped to 704$\times$256 and encoded by Swin-T~\cite{liu2021swin} and an
+FPN~\cite{lin2017fpn} into features $F_I(u,v)$. Following
+Lift--Splat--Shoot~\cite{philion2020lift}, a depth network predicts a
+distribution $\alpha_{u,v}\in\Delta^{118}$ over 118 depth bins (1--60\,m,
+0.5\,m steps), using LiDAR points projected into the image as an extra input.
+Each pixel is lifted to a frustum of features
+$F(u,v,d)=\alpha_{u,v,d}\,F_I(u,v)$, and BEV pooling sums all frustum
+features falling into each 0.6\,m cell of a 180$\times$180 grid covering
+$\pm$54\,m, giving $F_C\in\mathbb{R}^{180\times180\times80}$.
+\emph{LiDAR branch:} the current sweep and 9 previous sweeps are merged
+(Eq.~\ref{eq:merge}), voxelized into a 1440$\times$1440$\times$41 grid and
+encoded by sparse 3D convolutions~\cite{graham2018submanifold,yan2018second},
+which only compute at occupied voxels, giving
+$F_L\in\mathbb{R}^{180\times180\times256}$. \emph{Fusion:}
+$F=\phi([F_C;F_L])$, where $\phi$ is a 3$\times$3 convolution with batch
+normalization and ReLU (336$\rightarrow$256 channels), followed by a
+SECOND+FPN decoder. \emph{Head:} TransFusion~\cite{bai2022transfusion}
+selects the 200 highest peaks of a class heatmap as object queries, refines
+them with a transformer decoder that attends to $F$, and regresses for each
+query the center, size, yaw, velocity $(v_x,v_y)$, class and score.
+
+\textbf{LiDAR sweep merging.} Sweep $k$, captured at $t_k$, is moved into the
+current LiDAR frame at time $t$ using ego poses $E$ (ego$\rightarrow$global)
+and the LiDAR mounting $L$ (LiDAR$\rightarrow$ego):
+\begin{align}
+\label{eq:merge}
+\mathcal{P}&=\textstyle\bigcup_{k=0}^{K}\big\{\,(T_{t\leftarrow t_k}\,p,\; t-t_k)\;:\;p\in\mathcal{P}_{t_k}\big\},\\
+T_{t\leftarrow t_k}&=(E_tL)^{-1}E_{t_k}L,\nonumber
+\end{align}
+with $K=9$. Static objects then align across sweeps while moving objects
+leave trails; the time-lag channel $t-t_k$ lets the network estimate
+velocity from those trails.
+
+\subsection{Degradation Injection for BEVFusion}
+\label{sec:degradation}
+We add a pipeline step (\texttt{SensorDegradation}) after the loaders and
+before image resizing, so camera operators act on full-resolution images and
+LiDAR operators on the merged cloud. Random choices are seeded per sample, so
+every run of a condition removes the same points.
+\emph{LiDAR:} (i) random point drop keeps $p$ if $u_p\geq\rho$,
+$u_p\sim\mathcal{U}(0,1)$, $\rho\in\{0.25,0.5,0.75,0.9\}$, independently for
+every point of every sweep; (ii) beam reduction keeps only points whose
+elevation angle falls on selected lasers of the 32 (applied per sweep, using
+BEVFusion's own routine): every other laser for 16 beams, the four lasers at
+$+1.3^\circ$, $-1.3^\circ$, $-4.0^\circ$, $-6.7^\circ$ for 4 beams, and the
+laser at $-1.3^\circ$ for 1 beam; (iii) fewer merged sweeps,
+$K\in\{4,1,0\}$; (iv) range truncation keeps $\lVert p_{xy}\rVert_2\leq r$,
+$r\in\{40,30,20,10\}$\,m, while objects beyond $r$ stay in the ground truth.
+\emph{Camera:} brightness $I'=bI$, $b\in\{0.5,0.25,0.1\}$; contrast
+$I'=c(I-\mu)+\mu$; Gaussian blur of radius $\sigma\in\{2,5,10\}$\,px; and
+camera drop $I'=0$ (front; front and back; all six). \emph{Combined
+scenarios} apply both at once (Table~\ref{tab:combined}): fog lowers
+contrast and LiDAR range, rain blurs and dims images and scatters LiDAR
+returns. To isolate the camera's contribution, every LiDAR stressor is also
+run with all six cameras black; the \emph{camera gain} is
+$G=\mathrm{mAP}_{\text{cams on}}-\mathrm{mAP}_{\text{cams off}}$.
+
+\subsection{ROS 2 Deployment and Real-Time Accuracy}
+\label{sec:ros}
+\textbf{Replay.} A publisher replays the recorded mini-val scenes with their
+original timing: LiDAR (\texttt{PointCloud2}, 20\,Hz), six compressed camera
+streams ($\sim$12\,Hz), camera intrinsics, and ego and sensor poses
+(\texttt{/tf}). Options speed playback up ($2\times$, $4\times$), offset the
+camera clock (timestamps later than capture), or delay camera delivery.
+
+\textbf{Node.} Callbacks only buffer messages; a worker thread takes the
+newest LiDAR sweep and drops older unprocessed ones, so the node never falls
+behind. For each camera it selects the image $i^\ast=\arg\min_i|t_i-t|$,
+waits up to $\tau_s=0.2$\,s for an image newer than the sweep, and rejects
+matches with $|t_i-t|>100$\,ms. It rebuilds BEVFusion's input from live
+messages (Eq.~\ref{eq:merge} with \texttt{/tf} poses), runs the unchanged
+preprocessing and model, and publishes \texttt{vision\_msgs/Detection3DArray}.
+
+\textbf{Real-time accuracy.} At real speed the node processes only some
+sweeps and rarely a labeled keyframe itself, so we score what a downstream
+planner would have. For keyframe $k$ (timestamp $t_k$, arrival time $a_k$),
+let $j$ be the newest output published before $a_k$, computed from the sweep
+at $s_j$. If $0\le t_k-s_j\le2$\,s, its boxes are moved into the keyframe's
+LiDAR frame with $T_{t_k\leftarrow s_j}$, cancelling the vehicle's own
+motion; otherwise the keyframe gets no boxes. The \emph{extrapolated}
+variant also moves each center by its predicted velocity,
+$c'=c+v\,(t_k-s_j)$. Both are scored with the official evaluator over all
+81 keyframes. Latency runs from sweep arrival to publication; throughput is
+processed sweeps per second of active replay.
+
+\textbf{Engineering.} The 2022 code base needed several fixes to run on an
+RTX~4070 SUPER in Docker (CUDA~11.3, PyTorch~1.10): disabling unused radar
+and flash-attention imports, pinning NumPy, correcting the data converter
+output path and the depth-transform flags. All changes and scripts are in our
+fork.

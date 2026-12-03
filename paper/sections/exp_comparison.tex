@@ -1,0 +1,36 @@
+\subsection{Cross-Modality Comparison}
+\begin{table}[t]
+\centering
+\caption{Shared clean CAM\_FRONT AP50. Asterisks denote diagnostic Z-adjusted results; the half-height offset is confirmed empirically in Sec.~\ref{sec:lidar-failure}.}
+\label{tab:compare}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrr}\toprule
+Class & YOLO11s & LiDAR-only* & BEVFusion*\\\midrule
+Car & .505 & .645 & .656\\
+Truck & .651 & .366 & .404\\
+Person & .326 & .670 & .644\\
+Bicycle & .067 & .333 & .423\\
+Motorcycle & .174 & .381 & .365\\\midrule
+mAP50 & .344 & .479 & .499\\\bottomrule
+\end{tabular}
+\end{table}
+Table~\ref{tab:compare} compares native 2D predictions with projected 3D predictions using identical labels and matching. Fusion has the highest provisional mean AP, but the camera model leads on trucks. These scores do not measure depth, orientation or velocity and do not establish a robustness ranking. Native accuracy changes can be reported relative to each detector's clean baseline; absolute 2D and 3D AP are not interchangeable. Sensor coverage and metrics differ across models, and blur parameters are not verified to be equivalent across implementations.
+
+\begin{table}[t]
+\centering
+\caption{Change in mAP relative to each model's own clean run on the 81 mini-val keyframes (YOLO11s: 2D AP50; others: 3D mAP). 0 = modality not used by the detector. LiDAR point drop is 75\% for fusion and 80\% for LiDAR-only; 4 beams is omitted because the two studies define it differently (Sec.~\ref{sec:lidar-failure}).}
+\label{tab:matched}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrr}\toprule
+Condition & YOLO11s & Fusion & LiDAR-only\\\midrule
+Darkening $0.1\times$ & $-$41.1 & $-$10.3 & 0\\
+Blur 10\,px & $-$62.6 & $-$10.1 & 0\\
+Range 30\,m & 0 & $-$16.2 & $-$16.3\\
+Range 20\,m & 0 & $-$43.3 & $-$44.2\\
+16 beams & 0 & $-$8.6 & $-$22.9\\
+Points dropped & 0 & $-$8.4 & $-$21.0\\
+No past sweeps & 0 & $-$13.2 & $-$25.9\\\bottomrule
+\end{tabular}
+\end{table}
+Table~\ref{tab:matched} compares matched conditions. Each sensor fails on its own corruptions: the camera model loses 41--63\% of AP50 to darkening or blur, fusion at most 10\%, and the LiDAR-only model nothing. LiDAR range loss costs fusion and LiDAR-only the same fraction ($-$16\% at 30\,m, $-$43\% and $-$44\% at 20\,m), so the cameras do not recover range, in line with the fusion analysis. Density loss (fewer beams, points or sweeps) costs fusion about 40--50\% as much as LiDAR-only; with all cameras black, fusion keeps 76\% (75\% point drop) and 64\% (no past sweeps) of its clean mAP, close to LiDAR-only's 79\% and 74\%, consistent with the difference coming from the cameras. The fusion network with its cameras blacked out (0.526 mAP) scores below the dedicated LiDAR-only checkpoint (0.542), so the camera gain in the fusion study is measured against a weaker LiDAR pathway than a stand-alone model.
+

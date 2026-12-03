@@ -1,0 +1,22 @@
+% LiDAR-only experiments (TransFusion-L) -- LiDAR teammate.
+\subsection{LiDAR-Only Results (TransFusion-L)}
+\textbf{Clean baseline.} Full validation: 0.647 mAP, 0.692 NDS. Mini-val: 0.542 mAP, 0.565 NDS, 0.040 mAP below BEVFusion; absolute mini-val scores are not comparable with full-validation ones, since the three classes without mini-val annotations score 0 and cap mAP at 0.70.
+
+\begin{table}[t]
+\centering
+\caption{LiDAR-only retention (\% of clean mAP 0.647, full validation) by severity 1--5. Levels: points dropped 10/25/40/60/80\%; beams kept 24/16/12/8/4; range 50/40/30/20/10\,m. Point drop: mean of three seeds (range $\leq$0.003 mAP).}
+\label{tab:lidar}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrr}\toprule
+Operator & 1 & 2 & 3 & 4 & 5\\\midrule
+Point drop & 99.2 & 97.9 & 95.7 & 89.9 & 73.9\\
+Beam reduction & 87.6 & 72.0 & 51.3 & 28.2 & 8.0\\
+Range limit & 99.8 & 94.6 & 77.6 & 45.3 & 7.5\\\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Degradation} (Table~\ref{tab:lidar}). Losing geometry is far worse than losing points. Dropping 80\% of the points keeps 73.9\% of mAP (85.0\% of NDS), because the 10 merged sweeps fill each other's random gaps, the same mechanism as for fusion. Beam reduction keeps about half of clean mAP at 12 beams and 8.0\% at 4; a range limit keeps 45.3\% at 20\,m and 7.5\% at 10\,m. At moderate severity the loss comes from missed objects (20\,m: translation error 0.32 versus 0.29\,m clean); at the extremes boxes degrade too (4 beams: 0.52\,m, orientation 0.65 versus 0.32\,rad). Dropping 20\% and 40\% of past sweeps keeps 99.0\% and 97.4\%; on mini-val, dropping all nine costs 25.9\% of mAP and 30\% of NDS.%
+% TODO: full-val missing-sweeps runs at severity 3-5 were still running; add them to Table (tab:lidar).
+\footnote{The full-validation runs for 60--100\% of past sweeps were still in progress when this was written.}
+
+\textbf{Distance and speed.} On the 1{,}310 camera-visible objects LiDAR-only recall is .892, .673 and .096 at 0--20, 20--40 and $\geq$40\,m (YOLO11s: .598, .441, .333); nothing is found beyond the 54\,m grid, which holds 14\% of the objects. A 30\,m limit leaves 0--20\,m unchanged and cuts 20--40\,m to .451. The ROS~2 node reproduces offline boxes on replayed mini-val samples (center error 1--4\,mm), clean and with a range limit set live, at about 0.3--0.5\,s per frame on the laptop RTX~4050 (replay check, not a stress test); it is not real time at 20\,Hz.

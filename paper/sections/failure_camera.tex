@@ -1,0 +1,16 @@
+\subsection{Camera-Only and Shared Projection}
+Loss of spatial detail may explain poor far-range recall
+under blur, although size and distance are confounded.
+Mild darkening improves AP but not distance recall
+materially; exposure and confidence-ranking effects
+remain unverified. Two scenes and one timing run per
+condition preclude statistical claims. Corruptions are
+synthetic, and camera memory usage was not measured.
+
+Initial projections showed systematic vertical displacement.
+A diagnostic shift $z'=z-h/2$ (box height $h$) substantially
+improved AP, suggesting a box-origin convention mismatch.
+Original exports are preserved; the optional correction
+is applied in memory. Both exports exhibit this offset
+(Sec.~\ref{sec:lidar-failure}), but the exporter code
+remains unchecked, so adjusted scores are diagnostic.

@@ -1,0 +1,39 @@
+\subsection{Camera-Only Results (YOLO11s)}
+Relative to clean, severe darkening and blur reduce AP
+by 41.1\% and 62.6\%, while mild darkening improves AP
+by 7.1\% (Table~\ref{tab:cam}). Mean CPU inference remains
+39--46\,ms; clean callback latency averages 47.0\,ms,
+with P95 inference latency of 50.6\,ms. Timing excludes
+transport and corruption and does not establish throughput.
+
+\begin{table}[t]
+\centering
+\caption{Camera degradation sweep: offline accuracy and ROS~2 timing.}
+\label{tab:cam}
+\begin{tabular}{lrrr}\toprule
+Condition & mAP50 & Mean (ms) & P95 (ms)\\\midrule
+Clean & .3444 & 45.37 & 50.57\\
+Brightness 0.50 & .3689 & 45.26 & 51.22\\
+Brightness 0.25 & .3390 & 44.55 & 50.66\\
+Brightness 0.10 & .2030 & 41.80 & 48.92\\
+Blur $\sigma=2$ & .3218 & 39.11 & 47.53\\
+Blur $\sigma=5$ & .2316 & 39.06 & 46.13\\
+Blur $\sigma=10$ & .1290 & 40.03 & 47.64\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth,height=3.4cm,ymin=0,ymax=.45,xmin=0,xmax=3,xtick={0,1,2,3},xticklabels={Clean,Mild,Moderate,Severe},ylabel={mAP50},tick label style={font=\scriptsize},label style={font=\scriptsize},legend style={font=\scriptsize,at={(.02,.02)},anchor=south west},grid=major]
+\addplot+[mark=*] coordinates {(0,.3444)(1,.3689)(2,.3390)(3,.2030)};\addlegendentry{Brightness}
+\addplot+[mark=square*,dashed] coordinates {(0,.3444)(1,.3218)(2,.2316)(3,.1290)};\addlegendentry{Blur}
+\end{axis}
+\end{tikzpicture}
+\caption{Camera accuracy by corruption severity (ordinal scale).}
+\end{figure}
+
+At confidence 0.25, clean recall at 0--20, 20--40,
+and $\geq40$\,m is .598, .441, and .333; severe blur
+reduces these to .415, .216, and .089, respectively
+(39 of 439 far-range annotations matched).

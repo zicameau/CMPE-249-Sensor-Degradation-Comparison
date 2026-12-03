@@ -1,0 +1,205 @@
+% Camera+LiDAR fusion experiments -- Christian.
+\subsection{Fusion Results (BEVFusion)}
+\label{sec:exp-fusion}
+\textbf{Clean baseline.} BEVFusion scores 0.582 mAP and 0.584 NDS on
+mini-val (car 0.926, pedestrian 0.926, bus 0.994, truck 0.815, traffic cone
+0.888, motorcycle 0.734, bicycle 0.534). The paper's 68.5 mAP is on the full
+validation set and is not comparable.
+
+\textbf{Camera degradation} (Table~\ref{tab:camera}) costs at most about
+10\%: every camera stressor levels off near the score with all cameras
+black (0.526), so the camera branch contributes about 0.056 mAP in total.
+The loss falls on small objects---traffic cones drop from 0.888 to 0.552 with
+all cameras off---while pedestrians and cars barely change. True-positive
+errors are unchanged without cameras (mATE 0.404, mAVE 0.410 vs.\ 0.404,
+0.422), so box geometry and velocity come from LiDAR.
+
+\begin{table}[t]
+\centering
+\caption{BEVFusion under camera degradation (LiDAR clean). Clean: mAP
+0.582, NDS 0.584, cone AP 0.888, bicycle AP 0.534.}
+\label{tab:camera}
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Stressor & Level & mAP & $\Delta$mAP & NDS & cone AP \\
+\midrule
+Brightness & 0.5 / 0.25 / 0.1 & .569 / .545 / .522 & $-$10.3\% & .556 & .531 \\
+Blur & 2 / 5 / 10\,px & .571 / .547 / .523 & $-$10.1\% & .556 & .689 \\
+Cameras off & front & .562 & $-$3.4\% & .575 & .776 \\
+ & front + back & .557 & $-$4.2\% & .575 & .754 \\
+ & all six & .526 & $-$9.6\% & .558 & .552 \\
+\bottomrule
+\end{tabular}\\[2pt]
+{\footnotesize $\Delta$mAP, NDS and cone AP are for the strongest level.}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group size=4 by 1, horizontal sep=9mm},
+  width=0.28\textwidth, height=37mm, ymin=0, ymax=0.62,
+  ytick={0,0.2,0.4,0.6}, grid=major, grid style={gray!20},
+  tick label style={font=\scriptsize}, label style={font=\scriptsize},
+  title style={font=\scriptsize\bfseries, yshift=-1mm},
+  every axis plot/.append style={thick, mark size=1.6pt},
+]
+\nextgroupplot[title=Random point drop, xlabel={points dropped (\%)}, ylabel={mAP}, xtick={0,25,50,75,90}]
+\addplot[fusion, mark=*] coordinates {(0,0.582)(25,0.576)(50,0.568)(75,0.533)(90,0.447)};
+\addplot[nocam, mark=square*, dashed] coordinates {(0,0.526)(75,0.441)(90,0.332)};
+\nextgroupplot[title=Beams (of 32), xlabel={beams kept}, symbolic x coords={32,16,4,1}, xtick=data]
+\addplot[fusion, mark=*] coordinates {(32,0.582)(16,0.532)(4,0.496)(1,0.261)};
+\addplot[nocam, mark=square*, dashed] coordinates {(32,0.526)(16,0.430)(4,0.376)(1,0.063)};
+\nextgroupplot[title=Merged sweeps, xlabel={sweeps merged}, symbolic x coords={10,5,2,1}, xtick=data]
+\addplot[fusion, mark=*] coordinates {(10,0.582)(5,0.574)(2,0.533)(1,0.505)};
+\addplot[nocam, mark=square*, dashed] coordinates {(10,0.526)(1,0.371)};
+\nextgroupplot[title=Range limit, xlabel={max.\ LiDAR range (m)}, symbolic x coords={none,40,30,20,10}, xtick=data,
+  legend style={font=\scriptsize, at={(0.03,0.03)}, anchor=south west, draw=gray!40}]
+\addplot[fusion, mark=*] coordinates {(none,0.582)(40,0.554)(30,0.487)(20,0.330)(10,0.075)};
+\addplot[nocam, mark=square*, dashed] coordinates {(none,0.526)(30,0.429)(20,0.280)};
+\legend{cameras on, cameras off}
+\end{groupplot}
+\end{tikzpicture}
+\caption{BEVFusion mAP under LiDAR degradation with cameras on (fusion, blue)
+and all six cameras black (orange). The vertical gap is the camera gain $G$:
+it grows from 0.056 (clean) to 0.115--0.199 when LiDAR is sparse (90\% drop,
+4 or 1 beams, a single sweep), but stays at 0.05--0.06 under range
+truncation. ``none'' is the default $\pm$54\,m input range.}
+\label{fig:lidar}
+\end{figure*}
+
+\textbf{LiDAR degradation} (Fig.~\ref{fig:lidar}) dominates. A 10\,m range
+leaves 0.075 mAP ($-$87\%), one beam 0.261 ($-$55\%), 90\% point drop 0.447
+($-$23\%). Losing beams hurts more than losing the same number of points at
+random: 16 beams keeps about half of the points and costs 8.6\%, 50\% random
+drop only 2.3\%, because the 10 merged sweeps fill each other's random gaps
+but not the fixed gaps between beams. With a single sweep mAP drops 13\%
+but NDS 24\%: velocity error rises from 0.42 to 1.02\,m/s and orientation
+error from 0.47 to 0.78\,rad, since velocity is inferred from the trails
+across merged sweeps.
+
+\textbf{Camera rescue.} The camera matters most exactly when LiDAR is sparse
+(Fig.~\ref{fig:lidar}): at one beam, LiDAR alone scores 0.063 and fusion
+0.261; at four beams, traffic-cone AP is 0.007 without cameras and 0.593
+with them, and at one beam even buses depend on the camera (0.046 vs.\
+0.642). Under range truncation, however, the gain stays at the clean level
+(+0.058 at 30\,m, +0.050 at 20\,m) although all cameras still see the
+distant objects (Sec.~\ref{sec:failure-fusion}).
+
+\begin{table}[t]
+\centering
+\caption{Combined degradation scenarios. ``Sum'' adds the single-sensor
+$\Delta$mAP of the components (interpolated where needed; $\le$ when a
+component was not tested alone).}
+\label{tab:combined}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lllccc@{}}
+\toprule
+Scenario & Camera & LiDAR & mAP & $\Delta$mAP & Sum \\
+\midrule
+Light rain & bright.\ 0.8, blur 2 & 25\% drop & .561 & $-$3.6\% & $\approx-$4\% \\
+Light fog & contr.\ 0.6, blur 2 & 40\,m, 25\% & .534 & $-$8.2\% & $\le-$7.6\% \\
+Night + rain & bright.\ 0.2, blur 3 & 40\% drop & .517 & $-$11.1\% & -- \\
+HW fault & 2 front cams off & 16 beams & .491 & $-$15.6\% & $\le-$12.0\% \\
+Heavy rain & bright.\ 0.6, blur 5 & 35\,m, 50\% & .472 & $-$18.9\% & $\approx-$20\% \\
+Heavy fog & contr.\ 0.3, blur 5 & 25\,m, 50\% & .367 & $-$36.8\% & $\le-$38\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Combined degradation} (Table~\ref{tab:combined}) is approximately
+additive: observed drops lie within a few points of the sum of the parts,
+with no sign of the two sensors failing together catastrophically. Range
+loss decides the worst scenarios (heavy fog $-$36.8\%); without a range
+limit all scenarios stay within $-$11\%. Translation, orientation and
+velocity errors stay near clean (mATE 0.41 vs.\ 0.40): accuracy is lost
+through missed objects, not worse boxes.
+
+\textbf{ROS 2 correctness.} Replaying at 0.1$\times$ and processing every
+sweep, the node scores 0.578 mAP / 0.579 NDS vs.\ 0.582 / 0.584 offline, with
+all per-class APs within 0.01. The small gap comes from sweep selection:
+BEVFusion's test loader picks 9 of the 10 stored previous sweeps at random,
+whereas the node always merges the 9 newest.
+
+\begin{table}[t]
+\centering
+\caption{BEVFusion in ROS 2 at real speed (1$\times$ unless noted).
+Throughput in processed sweeps/s (input 20\,Hz); latency is the median; RT
+and Ex.\ are real-time and velocity-extrapolated mAP (no time pressure:
+0.578).}
+\label{tab:ros}
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Condition & Thr. & Latency & Box age & RT & Ex. \\
+\midrule
+Real time (mean of 3 runs) & 2.48 & 416\,ms & 0.61\,s & .378 & .483 \\
+Replay 2$\times$ & 2.4 & -- & 1.25\,s & .289 & .375 \\
+Replay 4$\times$ & 2.5 & -- & 1.8\,s & .025 & .030 \\
+Camera delay 100\,ms & 2.0 & 538\,ms & -- & .357 & .457 \\
+Camera delay 300\,ms & 0 & -- & -- & 0 & 0 \\
+\quad + sync timeout 0.5\,s & 1.4 & 747\,ms & -- & .312 & .411 \\
+75\% points dropped & 2.9 & 378\,ms & -- & .366 & .458 \\
+No previous sweeps & 3.0 & 354\,ms & -- & .344 & .356 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Real-time accuracy and latency} (Table~\ref{tab:ros}). At 1$\times$
+the node completes 2.48 of 20 sweeps per second (latency p50/p90/p99
+416/473/672\,ms; run-to-run spread $<$0.005 mAP over three runs). The median
+416\,ms splits into queueing 30, camera sync 33, CPU preprocessing 136 (JPEG
+decoding, merging $\sim$233k points, resizing), GPU inference 218 and
+publishing 3\,ms. Because the available boxes are 0.6\,s old on average,
+real-time mAP falls to 0.378 ($-$35\%); moving boxes by their predicted
+velocities recovers half of the loss (0.483). The node uses 1.6 CPU cores,
+7.1\,GB RAM and a 2.5\,GB PyTorch GPU memory peak, and the GPU is busy only
+37\% of the time because it waits for CPU preprocessing. Faster replay does
+not change throughput---extra sweeps are dropped---but makes every box
+older: at 4$\times$ only 14 of 81 keyframes have boxes younger than 2\,s.
+
+\textbf{Sensor timing faults.} With a camera clock offset (keyframes only,
+scored on the 69 keyframes all runs processed), mAP is 0.504, 0.503, 0.491,
+0.480 and 0.455 for 0, 50, 100, 200 and 500\,ms, versus 0.452 with no
+cameras: offsets up to the dataset's natural $\sim$45\,ms are harmless, and
+beyond that the camera's contribution fades steadily to zero. A camera
+transport delay is more dangerous for fusion (Table~\ref{tab:ros}): with the
+default 0.2\,s sync timeout, a 300\,ms delay rejects every sweep and the node
+publishes nothing; raising the timeout restores output at +330\,ms latency.
+
+\textbf{Ablations.} Table~\ref{tab:ablation} isolates the design choices
+that drive these results.
+
+\begin{table}[t]
+\centering
+\caption{Ablations of BEVFusion design choices (offline unless noted).}
+\label{tab:ablation}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Change & Effect & Interpretation \\
+\midrule
+Camera branch off & mAP .582$\rightarrow$.526 & camera adds 0.056 \\
+10$\rightarrow$1 merged sweeps & NDS .584$\rightarrow$.445, & velocity from \\
+ & mAVE .42$\rightarrow$1.02\,m/s & sweep trails \\
+Velocity extrap.\ (ROS) & RT mAP .378$\rightarrow$.483 & recovers latency loss \\
+\quad without prev.\ sweeps & RT mAP .344$\rightarrow$.356 & needs good velocity \\
+Sync timeout .2$\rightarrow$.5\,s & output 0$\rightarrow$1.4\,Hz & late cameras \\
+\quad (300\,ms cam.\ delay) & latency +330\,ms & block fusion \\
+25\% of points (ROS) & inference 218$\rightarrow$142\,ms, & fresher boxes offset \\
+ & RT mAP .378$\rightarrow$.366 & lost accuracy \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\columnwidth]{figures/demo_frame.png}
+\caption{Live ROS 2 demo (Boston scene). Left: newest LiDAR sweep in BEV
+with the newest BEVFusion boxes, moved to cancel the vehicle's own motion.
+Right: front camera and live statistics (20\,Hz in, 2.7\,Hz out, 0.5\,s box
+age). Moving objects lead their boxes by the box age. Full video linked
+above.}
+\label{fig:demo}
+\end{figure}
